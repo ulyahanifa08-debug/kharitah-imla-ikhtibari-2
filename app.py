@@ -110,6 +110,7 @@ SOAL_IKHTIBARI = {
             "نَظَرَتْ زَيْنَبُ فِي الْمَرَايَا قَبْلَ السَّفَرِ إِلَى كَنَدَا."
         ),
         "tts": (
+            "السَّلَامُ عَلَيْكُمْ. هَذَا جُزْءُ الْإِمْلَاءِ الِاخْتِبَارِيِّ. "
             "أَعْطَى الْمُعَلِّمُ هَدَايَا لِلْمُتَفَوِّقِينَ. "
             "تَوَلَّى الْقَائِدُ الْمَسْئُولِيَّةَ حَتَّى تَحَقَّقَ النَّجَاحُ. "
             "اِسْتَحْيَا الطَّالِبُ مِنَ التَّأَخُّرِ عَنِ الْمَوْعِدِ. "
@@ -131,6 +132,7 @@ SOAL_IKHTIBARI = {
             "فَضْلًا عَنِ الْحُرُوفِ وَالْأَسْمَاءِ الْأَعْجَمِيَّةِ كَمُوسَى وَعِيسَى حَتَّى تَبْقَى الذِّكْرَى الْعِلْمِيَّةُ وَاضِحَةً بِلَا لَبْسٍ."
         ),
         "tts": (
+            "السَّلَامُ عَلَيْكُمْ. هَذَا جُزْءُ الْإِمْلَاءِ الِاخْتِبَارِيِّ. "
             "تُعَدُّ الْأَلِفُ اللَّيِّنَةُ فِي أَوَاخِرِ الْكَلِمَاتِ مِنْ مَبَاحِثِ الْإِمْلَاءِ الَّتِي تَسْتَدْعِي دِقَّةً فِي التَّمْيِيزِ بَيْنَ الْأَصْلِ الصَّرْفِيِّ وَالرَّسْمِ الْخَطِّيِّ، "
             "إِذْ يَسْعَى الْبَاحِثُ إِلَى تَحْقِيقِ الِاتِّسَاقِ الْكِتَابِيِّ فِي نُصُوصِهِ الْعِلْمِيَّةِ. "
             "وَقَدْ يَظْهَرُ التَّبَايُنُ بَيْنَ الْأَعْلَامِ وَالْأَفْعَالِ فِي سِيَاقَاتٍ مِثْلَ يَحْيَى وَيَحْيَا، "
@@ -141,11 +143,10 @@ SOAL_IKHTIBARI = {
     },
 }
 
-EDGE_VOICES = {
-    "Hamed (ar-SA - Pria)": "ar-SA-HamedNeural",
-    "Zariyah (ar-SA - Wanita)": "ar-SA-ZariyahNeural",
-    "Salma (eg-EG - Wanita)": "eg-EG-SalmaNeural",
-    "Shakir (eg-EG - Pria)": "eg-EG-ShakirNeural",
+PILIHAN_SUARA = {
+    "Arab Saudi (ar-SA)": "ar-SA",
+    "Mesir (ar-EG)": "ar-EG",
+    "Arab Standar (ar)": "ar",
 }
 
 
@@ -160,115 +161,82 @@ def get_secret(key: str, default: str = "") -> str:
         return os.environ.get(key, default)
 
 
-@st.cache_data(show_spinner=False)
-def synthesize_mp3_bytes(lines: tuple[str, ...], voice: str, rate_pct: int, repeat: int) -> bytes | None:
-    try:
-        import asyncio
-        import edge_tts
-    except Exception:
-        return None
-
-    rate_str = f"{rate_pct:+d}%"
-
-    async def _run() -> bytes:
-        buf = bytearray()
-        for line in lines:
-            for _ in range(repeat):
-                comm = edge_tts.Communicate(line, voice=voice, rate=rate_str)
-                async for chunk in comm.stream():
-                    if chunk["type"] == "audio":
-                        buf.extend(chunk["data"])
-        return bytes(buf)
-
-    try:
-        loop = asyncio.new_event_loop()
-        try:
-            return loop.run_until_complete(_run())
-        finally:
-            loop.close()
-    except Exception:
-        return None
-
-
 def render_audio_ikhtibari(soal: dict, kode: str) -> None:
     if not soal.get("has_audio"):
         return
 
     st.markdown("#### 🔊 Audio Dikte (للبند السمعي)")
-    with st.expander("🎛️ Atur & Buat Audio Dikte", expanded=False):
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            pakai_muq = st.checkbox("Muqaddimah", value=True, key=f"ik_muq_{kode}")
-        with c2:
-            ulangan = st.slider("Ulangan", 1, 5, 3, key=f"ik_rep_{kode}")
-        with c3:
-            kecepatan = st.slider("Kecepatan", 0.65, 1.25, 0.85, 0.05, key=f"ik_spd_{kode}")
+    c1, c2 = st.columns(2)
+    with c1:
+        label_suara = st.selectbox("Suara", list(PILIHAN_SUARA.keys()), key=f"ik_voice_{kode}")
+    with c2:
+        kecepatan = st.slider("Kecepatan", 0.65, 1.25, 0.85, 0.05, key=f"ik_speed_{kode}")
 
-        muq = st.text_input(
-            "Teks Muqaddimah",
-            value="السَّلَامُ عَلَيْكُمْ. هَذَا جُزْءُ الْإِمْلَاءِ الِاخْتِبَارِيِّ.",
-            key=f"ik_muq_txt_{kode}",
-        )
-        voice_label = st.selectbox("Suara (MP3)", list(EDGE_VOICES.keys()), key=f"ik_v_{kode}")
+    lang_code = PILIHAN_SUARA[label_suara]
+    teks_json = json.dumps(soal["tts"], ensure_ascii=False)
+    lang_json = json.dumps(lang_code)
 
-        items = [p.strip() for p in soal["tts"].split(".") if p.strip()]
-        queue = ([{"text": muq.strip(), "pause": 1.0}] if (pakai_muq and muq.strip()) else []) + [
-            {"text": it, "pause": 2.0} for it in items for _ in range(ulangan)
-        ]
+    components.html(
+        f"""
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-family:sans-serif;">
+          <select id="voicePick_{kode}" style="padding:7px 10px;border-radius:8px;border:1px solid #b8d5ca;background:#fff;color:#1c3831;max-width:260px;">
+            <option value="">Otomatis ({lang_code})</option>
+          </select>
+          <button onclick="playIk_{kode}()" style="padding:8px 16px;border-radius:8px;border:none;background:#2f7d67;color:#fff;font-weight:600;cursor:pointer;">
+            ▶️ Putar Audio ({kecepatan:.2f}x)
+          </button>
+          <button onclick="stopIk_{kode}()" style="padding:8px 14px;border-radius:8px;border:1px solid #b8d5ca;background:#fff;color:#1c3831;cursor:pointer;">
+            ⏹ Stop
+          </button>
+          <span id="stIk_{kode}" style="font-size:0.85rem;color:#3d6b5e;">Siap</span>
+        </div>
+        <script>
+          const teks_{kode} = {teks_json};
+          const lang_{kode} = {lang_json};
 
-        components.html(
-            f"""
-            <div style="display:flex;gap:8px;align-items:center;font-family:sans-serif;">
-              <button onclick="playIk_{kode}()" style="padding:8px 16px;border-radius:8px;border:none;background:#2f7d67;color:#fff;font-weight:600;cursor:pointer;">
-                ▶️ Putar ({kecepatan:.2f}x)
-              </button>
-              <button onclick="stopIk_{kode}()" style="padding:8px 14px;border-radius:8px;border:1px solid #b8d5ca;background:#fff;color:#1c3831;cursor:pointer;">
-                ⏹ Stop
-              </button>
-              <span id="stIk_{kode}" style="font-size:0.85rem;color:#3d6b5e;">Siap</span>
-            </div>
-            <script>
-              const q_{kode} = {json.dumps(queue, ensure_ascii=False)};
-              let stopFlag_{kode} = false;
-              let tmr_{kode} = null;
-              function stopIk_{kode}() {{
-                stopFlag_{kode} = true;
-                if (tmr_{kode}) clearTimeout(tmr_{kode});
-                window.speechSynthesis.cancel();
-                document.getElementById("stIk_{kode}").textContent = "Dihentikan";
-              }}
-              function playIk_{kode}() {{
-                stopIk_{kode}();
-                stopFlag_{kode} = false;
-                function step(i) {{
-                  if (stopFlag_{kode} || i >= q_{kode}.length) {{
-                    document.getElementById("stIk_{kode}").textContent = "Selesai";
-                    return;
-                  }}
-                  const u = new SpeechSynthesisUtterance(q_{kode}[i].text);
-                  u.lang = "ar-SA";
-                  u.rate = {kecepatan};
-                  document.getElementById("stIk_{kode}").textContent = `${{i+1}}/${{q_{kode}.length}}`;
-                  u.onend = () => {{
-                    if (!stopFlag_{kode}) tmr_{kode} = setTimeout(() => step(i+1), q_{kode}[i].pause * 1000);
-                  }};
-                  u.onerror = () => step(i+1);
-                  window.speechSynthesis.speak(u);
-                }}
-                step(0);
-              }}
-            </script>
-            """,
-            height=48,
-        )
+          function loadVoices_{kode}() {{
+            const sel = document.getElementById("voicePick_{kode}");
+            const voices = window.speechSynthesis.getVoices() || [];
+            const arVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith("ar"));
+            const current = sel.value;
+            sel.innerHTML = `<option value="">Otomatis (${{lang_{kode}}})</option>`;
+            arVoices.forEach(v => {{
+              const opt = document.createElement("option");
+              opt.value = v.name;
+              opt.textContent = `${{v.name}} (${{v.lang}})`;
+              sel.appendChild(opt);
+            }});
+            if (current) sel.value = current;
+          }}
+          loadVoices_{kode}();
+          if (window.speechSynthesis.onvoiceschanged !== undefined) {{
+            window.speechSynthesis.onvoiceschanged = loadVoices_{kode};
+          }}
 
-        if st.button("💾 Buat & Unduh MP3", key=f"ik_dl_{kode}"):
-            lines_mp3 = tuple(([muq.strip()] if (pakai_muq and muq.strip()) else []) + items)
-            mp3 = synthesize_mp3_bytes(lines_mp3, EDGE_VOICES[voice_label], int(round((kecepatan - 1.0) * 100)), ulangan)
-            if mp3:
-                st.download_button("⬇️ Unduh MP3", data=mp3, file_name=f"ikhtibari_bab2_{kode}.mp3", mime="audio/mpeg")
-            else:
-                st.warning("MP3 server tidak tersedia; gunakan pemutar TTS di atas.")
+          function stopIk_{kode}() {{
+            window.speechSynthesis.cancel();
+            document.getElementById("stIk_{kode}").textContent = "Dihentikan";
+          }}
+
+          function playIk_{kode}() {{
+            window.speechSynthesis.cancel();
+            const selName = document.getElementById("voicePick_{kode}").value;
+            const voices = window.speechSynthesis.getVoices() || [];
+            const chosen = voices.find(v => v.name === selName) || null;
+
+            const u = new SpeechSynthesisUtterance(teks_{kode});
+            u.lang = lang_{kode};
+            u.rate = {kecepatan};
+            if (chosen) u.voice = chosen;
+            u.onstart = () => {{ document.getElementById("stIk_{kode}").textContent = "Memutar..."; }};
+            u.onend = () => {{ document.getElementById("stIk_{kode}").textContent = "Selesai"; }};
+            u.onerror = () => {{ document.getElementById("stIk_{kode}").textContent = "Selesai"; }};
+            window.speechSynthesis.speak(u);
+          }}
+        </script>
+        """,
+        height=48,
+    )
 
 
 def nilai_ikhtibari(mustawa: str, soal: dict, jawaban: str) -> dict:
